@@ -1,0 +1,8 @@
+export(run_app)
+export(read_data)
+export(run_analysis)
+export(run_path)
+export(run_latent)
+export(model_graph)
+export(model_diagnostics)
+S3method(print,cafa_result)

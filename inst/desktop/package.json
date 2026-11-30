@@ -1,0 +1,1 @@
+{"name":"cafa-desktop","version":"0.5.0","productName":"CAfA","description":"Conditional Analysis for All desktop window","main":"main.js","private":true,"license":"GPL-3.0-only","devDependencies":{"electron":"43.2.0","electron-builder":"26.15.3"},"scripts":{"start":"electron ."}}

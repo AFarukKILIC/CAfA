@@ -1,0 +1,17 @@
+.Rhistory
+.RData
+.Rproj.user/
+*.tar.gz
+/*.zip
+*.Rcheck/
+.library/
+.build/
+..Rcheck/
+/.claude/
+/CAfA-karsilastirma-raporu.md
+
+.logs/
+
+inst/desktop/node_modules/
+inst/desktop/.pnpm-store/
+*.lnk

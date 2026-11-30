@@ -1,0 +1,19 @@
+Package: CAfA
+Type: Package
+Title: Conditional Analysis for All
+Version: 0.5
+Authors@R: c(
+    person("Abdullah Faruk", "KILIC", role = c("aut", "cre"), email = "afarukkilic@trakya.edu.tr"),
+    person("Alperen", "YANDI", role = "ctb", email = "alperenyandi@gmail.com")
+    )
+Description: A Turkish and English Shiny interface for mediation, moderation and conditional
+    process analysis. Models are drawn on a canvas and estimated with a built-in ordinary least
+    squares bootstrap engine for observed variables or with full latent structural equation
+    models. Includes data import, path diagrams with estimates, regions of significance for
+    conditional effects and equation-level regression diagnostics.
+License: GPL-3
+Encoding: UTF-8
+Depends: R (>= 4.1.0)
+Imports: lavaan, shiny, bslib, htmltools, readxl, haven, stats, utils, graphics, parallel, jsonlite, officer, flextable, glue
+Suggests: httr2
+
