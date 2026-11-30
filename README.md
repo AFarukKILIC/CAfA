@@ -1,139 +1,137 @@
 # CAfA — Conditional Analysis for All
 
-<img src="inst/www/cafa-logo.png" align="right" width="135" alt="CAfA logosu" />
+<img src="inst/www/cafa-logo.png" align="right" width="135" alt="CAfA logo" />
 
-**Sürüm:** 0.5 · **Lisans:** GPL-3 · **Geliştirici:** Abdullah Faruk KILIÇ
+**Version** 0.5 · **License** GPL-3 · **Developer** Abdullah Faruk KILIÇ
 
-## Projenin amacı
+## Overview
 
-CAfA, aracılık (mediation), düzenleyicilik (moderation) ve koşullu aracılık
-analizleri için Türkçe/İngilizce bir **R/Shiny** uygulamasıdır.
+CAfA is an **R/Shiny** application for mediation, moderation, and conditional
+process analysis with a Turkish and English interface.
 
-- Modeli tuvale çizerek kurarsınız (PROCESS makrosu gerekmez).
-- **Gözlenen değişkenler** için yerleşik OLS + bootstrap yol analizi,
-- **Gizil değişkenler** için lavaan ile tam gizil SEM kullanılır.
-- Serbest tuval 1–5 X ve 1–5 Y destekler. Gizil SEM’de her faktör en az üç
-  farklı madde gerektirir. İki X veya iki Y arasındaki kovaryansı kestirmek için
-  ↔ kullanılır. Çizilmeyen çiftler sıfıra sabitlenir. Y çiftlerinde bu, modelin
-  açıkladığı kısım çıkarıldıktan sonraki artık kovaryanstır.
-- Sonuçlarda katsayılı yol diyagramı, bootstrap güven aralıkları,
-  Johnson–Neyman bölgeleri, özet bulgular ve Word/SVG/R dışa aktarma vardır.
+- Draw your model on the canvas. CAfA runs independently of the PROCESS macro.
+- Analyze **observed variables** with ordinary least squares (OLS) path models
+  and bootstrap confidence intervals.
+- Analyze **latent variables** with full structural equation modeling (SEM)
+  using lavaan.
+- The canvas supports 1–5 predictors (X) and 1–5 outcomes (Y). In latent SEM,
+  each factor requires at least three distinct indicators. Draw a double-headed
+  arrow (↔) to estimate a covariance between two X variables or two Y variables.
+  Pairs without an arrow are constrained to zero. For pairs of outcomes, the
+  model estimates residual covariances.
+- Results include path diagrams with coefficient estimates, model fit indices,
+  bootstrap confidence intervals, Johnson–Neyman regions, and summary findings.
+  Export reports to Word, diagrams to SVG or PNG, and analyses as R scripts.
 
-## Kullanılan R paketleri
+## R dependencies
 
-Kod tabanı (`R/` ve `inst/` altındaki tüm `.R` dosyaları) tarandı.
-Paketler `library()` / `require()` / `requireNamespace()` ile ya da `paket::`
-biçiminde çağrılıyor.
+### Required packages (`DESCRIPTION` → Imports)
 
-### Zorunlu bağımlılıklar (`DESCRIPTION` → Imports)
-
-| Paket | Ne için |
+| Package | Purpose |
 |---|---|
-| **shiny** | Web arayüzü |
-| **bslib** | Bootstrap 5 teması |
-| **htmltools** | HTML kaçış / etiketler |
-| **lavaan** | Gizil SEM kestirimi |
-| **jsonlite** | Tuval / proje JSON |
-| **readxl** | Excel (.xls / .xlsx) okuma |
-| **haven** | SPSS (.sav) okuma |
-| **glue** | Özet bulgular metinleri |
-| **officer** | Word (.docx) raporu |
-| **flextable** | Word tabloları |
-| **stats** | Regresyon, dağılımlar, yardımcılar |
-| **utils** | Dosya / veri yardımcıları |
-| **graphics** | Tanı ve moderasyon grafikleri |
-| **parallel** | Bootstrap paralelleştirme |
+| **shiny** | Web interface |
+| **bslib** | Bootstrap 5 theme |
+| **htmltools** | HTML escaping and tags |
+| **lavaan** | Latent SEM estimation and observed path model fit |
+| **jsonlite** | Canvas and project JSON |
+| **readxl** | Excel (.xls and .xlsx) import |
+| **haven** | SPSS (.sav) import |
+| **glue** | Summary findings text |
+| **officer** | Word (.docx) reports |
+| **flextable** | Word tables |
+| **stats** | Regression, distributions, and statistical utilities |
+| **utils** | File and data utilities |
+| **graphics** | Diagnostic and moderation plots |
+| **parallel** | Parallel bootstrapping |
 
-### İsteğe bağlı (`DESCRIPTION` → Suggests)
+### Optional packages (`DESCRIPTION` → Suggests)
 
-| Paket | Ne için |
+| Package | Purpose |
 |---|---|
-| **httr2** | Özet bulgular için isteğe bağlı ağ çağrıları |
+| **httr2** | Optional use of Ollama to polish summary findings |
 
-### Kodda ayrıca kullanılan temel R paketleri
+R includes standard packages such as `stats`, `utils`, and `tools`. The
+Electron desktop shell is optional. You can run CAfA in a browser or from
+RStudio with the R package alone.
 
-| Paket | Ne için |
-|---|---|
-| **tools** | Dosya uzantısı (`file_ext`) |
+## Windows desktop app
 
-> Not: `base` paketleri (ör. `methods`) R kurulumunun parçasıdır; ayrıca
-> yüklemeniz gerekmez. Masaüstü (Electron) kabuğu isteğe bağlıdır ve ayrı
-> kurulum ister; tarayıcı/RStudio sürümü için zorunlu değildir.
+The Windows x64 installer, `CAfA-Setup-0.5.0.exe`, bundles Electron, R, and
+the required R packages. After installation, open CAfA from the Start menu or
+the desktop shortcut.
 
-## Windows masaüstü uygulaması
+To build the installer from source, install the R dependencies and use
+`scripts/setup-desktop.ps1` to set up the Electron runtime. Run the build
+script from the project root.
 
-Windows x64 için **CAfA-Setup-0.5.0.exe** dosyasını çalıştırın. Kurulumdan
-sonra CAfA'yı Başlat menüsünden veya masaüstü kısayolundan açabilirsiniz.
-Yükleyici Electron, R ve gerekli R paketlerini içerir.
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/build-desktop.ps1
+```
 
-Kaynak koddan dağıtım hazırlamak için R bağımlılıklarını ve Electron çalışma
-ortamını (`scripts/setup-desktop.ps1`) kurun. Ardından proje kökünde
-`powershell -ExecutionPolicy Bypass -File scripts/build-desktop.ps1` çalıştırın.
-Yükleyici `.build/installers/` altında oluşur.
+The build writes the installer to `.build/installers/`.
 
-## R paketi kurulumu ve çalıştırma
+## Install and run the R package
 
-### 1) Gereksinimler
+### Requirements
 
-1. [R](https://cran.r-project.org/) **≥ 4.1** kurulu olsun (önerilen: güncel sürüm).
-2. İsteğe bağlı ama kolay: [RStudio](https://docs.posit.co/ide/user/download.html#rstudio-desktop).
-3. Bu proje klasörünü bilgisayarına kopyalasın (`CAfA` kök dizini).
+- [R](https://cran.r-project.org/) **4.1 or later**. The latest version is recommended.
+- [RStudio](https://docs.posit.co/ide/user/download.html#rstudio-desktop) is optional.
+- A local copy of this repository.
 
-### 2) Paketi kurma
+### Install
 
-R veya RStudio Console’da proje kök dizininde:
+Run these commands in R or the RStudio console from the project root.
 
 ```r
-# Bağımlılıkları CRAN’dan kur
+# Install dependencies from CRAN
 install.packages(c(
   "lavaan", "shiny", "bslib", "htmltools", "readxl", "haven",
   "jsonlite", "officer", "flextable", "glue", "httr2"
 ))
 
-# CAfA’yı kaynak klasörden kur
+# Install CAfA from the source directory
 install.packages(".", repos = NULL, type = "source")
 ```
 
-PowerShell / terminal kullanıyorsa proje klasöründe:
+From PowerShell, run the following from the project root. Replace the
+`Rscript.exe` path with the one for your R installation.
 
 ```powershell
 & "C:\Program Files\R\R-4.6.1\bin\Rscript.exe" -e "install.packages(c('lavaan','shiny','bslib','htmltools','readxl','haven','jsonlite','officer','flextable','glue','httr2')); install.packages('.', repos=NULL, type='source')"
 ```
 
-*(Rscript yolunu kendi R sürümüne göre düzeltmesi yeterli.)*
-
-### 3) Uygulamayı başlatma
+### Launch
 
 ```r
 library(CAfA)
 run_app()
 ```
 
-Tarayıcıda açılmasını istiyorsa:
+To open CAfA in your browser, use the following command.
 
 ```r
 library(CAfA)
 run_app(launch.browser = TRUE)
 ```
 
-### 4) İlk kullanım (özet)
+### First use
 
-1. Dil seçin (Türkçe / English).
-2. **Veri** sekmesinden CSV / TXT / Excel / SAV yükleyin (veya örnek modeli açın).
-3. **Model kurucu**da değişkenleri tuvale ekleyip yolları çizin.
-4. **Analizi çalıştır** → sonuçlar **İstatistiksel çıktı** ve **Özet bulgular**da görünür.
+1. Choose Turkish or English.
+2. On the **Data** tab, import a CSV, TXT, Excel, or SAV file, or open a demo model.
+3. In the **Model builder**, add variables to the canvas and draw the paths.
+4. Run the analysis. Results appear in **Statistical output** and **Summary findings**.
 
-Üst çubuktaki **Tema** menüsünden Klasik, Akademik veya Koyu görünümü seçebilirsiniz.
-Seçim sonraki oturumda hatırlanır. Word, SVG ve PNG çıktıları beyaz zemin kullanır.
+Use the **Theme** menu to choose Classic, Academic, or Dark. CAfA remembers
+your choice across sessions. Word, SVG, and PNG exports use a white background.
 
-### Sorun olursa
+### Troubleshooting
 
-- `library(CAfA)` hata veriyorsa: kurulumu tekrarlayın; R sürümünün ≥ 4.1 olduğundan emin olun.
-- Excel/SAV okunmuyorsa: `readxl` / `haven` kurulu mu kontrol edin.
-- Word indirme çalışmıyorsa: `officer` ve `flextable` kurulu olmalı.
+- If `library(CAfA)` fails, check that your R version is 4.1 or later and reinstall the package.
+- For Excel and SAV imports, check that `readxl` and `haven` are installed, respectively.
+- For Word export, check that `officer` and `flextable` are installed.
 
-## Atıf
+## Citation
 
 Kilic, A. F. (2026). *CAfA: Conditional Analysis for All* (Version 0.5) [R package].
 
-Gizil modellerde lavaan için ayrıca: `citation("lavaan")`.
+For latent models, also cite lavaan using `citation("lavaan")`.
