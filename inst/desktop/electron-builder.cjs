@@ -20,7 +20,7 @@ module.exports = {
   ],
   win: {
     target: ['nsis'],
-    icon: path.resolve(__dirname, '../www/cafa-logo.png'),
+    icon: path.resolve(__dirname, '../www/cafa-logo-3d.png'),
     artifactName: 'CAfA-Setup-${version}.${ext}'
   },
   nsis: {

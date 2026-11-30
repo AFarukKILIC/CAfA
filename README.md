@@ -1,6 +1,6 @@
 # CAfA — Conditional Analysis for All
 
-<img src="inst/www/cafa-logo.png" align="right" width="135" alt="CAfA logo" />
+<img src="inst/www/cafa-logo-3d.png" align="right" width="135" alt="CAfA logo" />
 
 **Version** 0.6 · **License** GPL-3 · **Developer** Abdullah Faruk KILIÇ
 

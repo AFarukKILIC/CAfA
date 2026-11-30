@@ -25,7 +25,7 @@ async function start(){
     throw new Error(bundled?'CAfA files are missing. Reinstall CAfA using the setup program.':'Start CAfA with run_app() or CAfA.vbs.');
   }
   Menu.setApplicationMenu(null);
-  const logo=path.join(root,fs.existsSync(path.join(root,'inst','www'))?'inst/www':'www','cafa-logo.png');
+  const logo=path.join(root,fs.existsSync(path.join(root,'inst','www'))?'inst/www':'www','cafa-icon-3d.png');
   window=new BrowserWindow({title:'CAfA',icon:fs.existsSync(logo)?logo:undefined,width:1440,height:920,minWidth:1000,minHeight:700,backgroundColor:'#f1f5f9',show:false,webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true,webSecurity:true}});
   window.once('ready-to-show',()=>{window.maximize();window.show();});
   window.webContents.setWindowOpenHandler(({url})=>{external(url);return {action:'deny'};});

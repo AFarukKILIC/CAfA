@@ -152,7 +152,7 @@ create_app <- function() {
   ui <- shiny::fluidPage(theme = theme, title = "CAfA \u00b7 Conditional Analysis for All",
     shiny::tags$head(
       shiny::tags$script(src = "cafa-assets/theme.js?v=0.6"),
-      shiny::tags$link(rel = "stylesheet", href = "cafa-assets/cafa.css?v=0.6"),
+      shiny::tags$link(rel = "stylesheet", href = "cafa-assets/cafa.css?v=0.6-logo"),
       shiny::tags$link(rel = "stylesheet", href = "cafa-assets/themes.css?v=0.6"),
       shiny::tags$script(src = "cafa-assets/editor.js?v=0.6", defer = NA),
       shiny::tags$script(src = "cafa-assets/language.js?v=0.6", defer = NA),
@@ -161,7 +161,8 @@ create_app <- function() {
       shiny::tags$script(src = "cafa-assets/tips.js?v=0.6", defer = NA)),
     shiny::div(id = "language-gate", class = "language-gate", role = "dialog", `aria-modal` = "true", `aria-labelledby` = "language-title",
       shiny::div(class = "language-card",
-        shiny::div(class = "language-brand", logo_mark, shiny::h1(id = "language-title", "CAfA")),
+        shiny::h1(id = "language-title", class = "language-brand",
+          shiny::tags$img(src = "cafa-assets/cafa-logo-3d.png", alt = "CAfA", width = 128, height = 128)),
         shiny::p("Choose your language / Dilinizi se\u00e7in"),
         shiny::div(class = "language-choices",
           shiny::tags$button(type = "button", `data-choose-language` = "tr", disabled = "disabled", "T\u00fcrk\u00e7e"),
