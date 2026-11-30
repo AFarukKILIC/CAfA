@@ -2,7 +2,7 @@
 
 <img src="inst/www/cafa-logo.png" align="right" width="135" alt="CAfA logo" />
 
-**Version** 0.5 · **License** GPL-3 · **Developer** Abdullah Faruk KILIÇ
+**Version** 0.6 · **License** GPL-3 · **Developer** Abdullah Faruk KILIÇ
 
 ## Overview
 
@@ -22,6 +22,9 @@ process analysis with a Turkish and English interface.
 - Results include path diagrams with coefficient estimates, model fit indices,
   bootstrap confidence intervals, Johnson–Neyman regions, and summary findings.
   Export reports to Word, diagrams to SVG or PNG, and analyses as R scripts.
+
+Version 0.6 adds χ², df, p, χ²/df, CFI, TLI, SRMR, and RMSEA with a 90%
+confidence interval to the observed path analysis results.
 
 ## R dependencies
 
@@ -56,7 +59,7 @@ RStudio with the R package alone.
 
 ## Windows desktop app
 
-The Windows x64 installer, `CAfA-Setup-0.5.0.exe`, bundles Electron, R, and
+The Windows x64 installer, `CAfA-Setup-0.6.0.exe`, bundles Electron, R, and
 the required R packages. After installation, open CAfA from the Start menu or
 the desktop shortcut.
 
@@ -132,6 +135,6 @@ your choice across sessions. Word, SVG, and PNG exports use a white background.
 
 ## Citation
 
-Kilic, A. F. (2026). *CAfA: Conditional Analysis for All* (Version 0.5) [R package].
+Kilic, A. F. (2026). *CAfA: Conditional Analysis for All* (Version 0.6) [R package].
 
 For latent models, also cite lavaan using `citation("lavaan")`.
