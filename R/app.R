@@ -19,7 +19,7 @@ app_card <- function(title, ..., subtitle=NULL, class=NULL) {
 about_details_ui <- function() {
   shiny::tagList(
     app_card("CAfA'daki yenilikler",
-      shiny::p("CAfA 0.6, PROCESS gerektirmeyen yerle\u015fik bir analiz motoru i\u00e7erir."),
+      shiny::p("CAfA 0.6.1, PROCESS gerektirmeyen yerle\u015fik bir analiz motoru i\u00e7erir."),
       shiny::tags$ul(
         shiny::tags$li("G\u00f6zlenen de\u011fi\u015fkenlerde h\u0131zl\u0131 OLS + bootstrap; gizil de\u011fi\u015fkenlerde \u00e7ok \u00e7ekirdekli lavaan bootstrap."),
         shiny::tags$li("\u015eablon zorunlulu\u011fu yok: \u00e7izdi\u011finiz her d\u00f6ng\u00fcs\u00fcz arac\u0131l\u0131k, d\u00fczenleyicilik ve ko\u015fullu arac\u0131l\u0131k modeli analiz edilir."),
@@ -33,12 +33,12 @@ about_details_ui <- function() {
         shiny::p(class="mt-3",shiny::strong("Katk\u0131da bulunan"),shiny::br(),"Alperen YANDI",
           shiny::br(),shiny::a("alperenyandi@gmail.com",href="mailto:alperenyandi@gmail.com")),class="about-primary"),
       app_card("S\u00fcr\u00fcm",
-        shiny::p(shiny::strong("CAfA 0.6")),
+        shiny::p(shiny::strong("CAfA 0.6.1")),
         shiny::p("Bu Shiny uygulamas\u0131n\u0131n geli\u015ftirilmesinde Claude Fable 5.2, Codex GPT-6.1 Sol ve Codex GPT-6.2 Sol modellerinden destek al\u0131nm\u0131\u015ft\u0131r."),
         shiny::p("\u0130statistiksel hesaplamalar R ile yap\u0131l\u0131r; gizil de\u011fi\u015fken modelleri lavaan ile kestirilir."),
         shiny::p("CAfA kaynak kodu GPL-3 lisansl\u0131d\u0131r."),class="about-success"),
       app_card("Nas\u0131l at\u0131f yap\u0131l\u0131r?",
-        shiny::p("Kilic, A. F. (2026). CAfA: Conditional Analysis for All (Version 0.6) [R package]."),
+        shiny::p("Kilic, A. F. (2026). CAfA: Conditional Analysis for All (Version 0.6.1) [R package]."),
         shiny::p("Gizil de\u011fi\u015fken analizlerinde lavaan paketine de at\u0131f yap\u0131n: citation('lavaan')."),class="about-info")))
 }
 
@@ -152,14 +152,14 @@ create_app <- function() {
     shiny::downloadButton("syntax", "R beti\u011fi", class = "btn-outline-secondary"))
   ui <- shiny::fluidPage(theme = theme, title = "CAfA \u00b7 Conditional Analysis for All",
     shiny::tags$head(
-      shiny::tags$script(src = "cafa-assets/theme.js?v=0.6"),
-      shiny::tags$link(rel = "stylesheet", href = "cafa-assets/cafa.css?v=0.6-logo"),
-      shiny::tags$link(rel = "stylesheet", href = "cafa-assets/themes.css?v=0.6"),
-      shiny::tags$script(src = "cafa-assets/editor.js?v=0.6-fixes", defer = NA),
-      shiny::tags$script(src = "cafa-assets/language.js?v=0.6-fixes", defer = NA),
-      shiny::tags$script(src = "cafa-assets/export.js?v=0.6", defer = NA),
-      shiny::tags$script(src = "cafa-assets/tour.js?v=0.6", defer = NA),
-      shiny::tags$script(src = "cafa-assets/tips.js?v=0.6-fixes", defer = NA)),
+      shiny::tags$script(src = "cafa-assets/theme.js?v=0.6.1"),
+      shiny::tags$link(rel = "stylesheet", href = "cafa-assets/cafa.css?v=0.6.1"),
+      shiny::tags$link(rel = "stylesheet", href = "cafa-assets/themes.css?v=0.6.1"),
+      shiny::tags$script(src = "cafa-assets/editor.js?v=0.6.1", defer = NA),
+      shiny::tags$script(src = "cafa-assets/language.js?v=0.6.1", defer = NA),
+      shiny::tags$script(src = "cafa-assets/export.js?v=0.6.1", defer = NA),
+      shiny::tags$script(src = "cafa-assets/tour.js?v=0.6.1", defer = NA),
+      shiny::tags$script(src = "cafa-assets/tips.js?v=0.6.1", defer = NA)),
     shiny::div(id = "language-gate", class = "language-gate", role = "dialog", `aria-modal` = "true", `aria-labelledby` = "language-title",
       shiny::div(class = "language-card",
         shiny::h1(id = "language-title", class = "language-brand",
@@ -197,7 +197,7 @@ create_app <- function() {
             nav("assumptions", "5", "Varsay\u0131mlar"),
             nav("settings", "6", "Ayarlar"),
             nav("about", "7", "Hakk\u0131nda"))),
-        shiny::div(class = "sidebar-foot", shiny::tags$b("CAfA 0.6"), shiny::tags$br(),
+        shiny::div(class = "sidebar-foot", shiny::tags$b("CAfA 0.6.1"), shiny::tags$br(),
           "Arac\u0131l\u0131k \u00b7 D\u00fczenleyicilik", shiny::tags$br(), "Yol analizi / Gizil SEM", shiny::tags$br(),
           shiny::tags$button(type = "button", id = "tour-restart", class = "tour-restart", "Rehberi yeniden a\u00e7"))),
       shiny::tags$main(class = "cafa-main",

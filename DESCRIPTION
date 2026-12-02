@@ -1,7 +1,7 @@
 Package: CAfA
 Type: Package
 Title: Conditional Analysis for All
-Version: 0.6
+Version: 0.6.1
 Authors@R: c(
     person("Abdullah Faruk", "KILIC", role = c("aut", "cre"), email = "afarukkilic@trakya.edu.tr"),
     person("Alperen", "YANDI", role = "ctb", email = "alperenyandi@gmail.com")

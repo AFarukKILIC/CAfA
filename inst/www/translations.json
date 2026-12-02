@@ -317,7 +317,7 @@
   "Gizil değişken modelleri": "Latent-variable models",
   "İşlemci çekirdeği (0 = otomatik)": "CPU cores (0 = automatic)",
   "Gizil modellerde bootstrap çekirdeklere dağıtılır. Koşullu etkiler gizil W'nin ortalaması ve ±1 standart sapmasında verilir.": "Latent-model bootstraps run across cores. Conditional effects are at the mean and ±1 SD of latent W.",
-  "CAfA 0.6, PROCESS gerektirmeyen yerleşik bir analiz motoru içerir.": "CAfA 0.6 includes a built-in analysis engine that runs independently of PROCESS.",
+  "CAfA 0.6.1, PROCESS gerektirmeyen yerleşik bir analiz motoru içerir.": "CAfA 0.6.1 includes a built-in analysis engine that runs independently of PROCESS.",
   "Gözlenen değişkenlerde hızlı OLS + bootstrap; gizil değişkenlerde çok çekirdekli lavaan bootstrap.": "Fast OLS + bootstrap for observed variables; multi-core lavaan bootstrap for latent variables.",
   "Şablon zorunluluğu yok: çizdiğiniz her döngüsüz aracılık, düzenleyicilik ve koşullu aracılık modeli analiz edilir.": "No template required: any acyclic mediation, moderation or conditional mediation model you draw is analysed.",
   "Katsayılı yol diyagramı, düzenlenen aracılık indeksi, Johnson–Neyman bölgeleri ve koşullu etki grafiği.": "Path diagram with estimates, index of moderated mediation, Johnson–Neyman regions and conditional effect plot.",
