@@ -9,7 +9,7 @@
 ^\.\.Rcheck$
 ^.*[.]Rcheck$
 ^.*[.]tar[.]gz$
-^[.]Rhistory$
+(^|/)[.]Rhistory$
 ^[.]RData$
 
 ^[.]logs$

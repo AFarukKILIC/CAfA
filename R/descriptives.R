@@ -25,7 +25,7 @@ latent_descriptives <- function(x, measures, covariates) {
     indicators <- x[, items, drop = FALSE]
     k <- length(items)
     total_variance <- stats::var(rowSums(indicators))
-    if (total_variance == 0) return(NA_real_)
+    if (!is.finite(total_variance) || total_variance <= 0) return(NA_real_)
     k / (k - 1) * (1 - sum(apply(indicators, 2L, stats::var)) / total_variance)
   }, numeric(1))
   scores <- cbind(do.call(cbind, composites), x[, covariates, drop = FALSE])

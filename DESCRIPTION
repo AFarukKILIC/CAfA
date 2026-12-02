@@ -14,6 +14,6 @@ Description: A Turkish and English Shiny interface for mediation, moderation and
 License: GPL-3
 Encoding: UTF-8
 Depends: R (>= 4.1.0)
-Imports: lavaan, shiny, bslib, htmltools, readxl, haven, stats, utils, graphics, parallel, jsonlite, officer, flextable, glue
+Imports: lavaan, shiny, bslib, htmltools, readxl, haven, stats, utils, graphics, parallel, jsonlite, officer, flextable, glue, tools
 Suggests: httr2
 

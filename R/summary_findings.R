@@ -29,7 +29,8 @@ extract_findings_facts <- function(r) {
         llci = as.numeric(rows$LLCI[i]),
         ulci = as.numeric(rows$ULCI[i]),
         supported = isTRUE(ci_excludes_zero(rows$LLCI[i], rows$ULCI[i])),
-        level = if ("level" %in% names(rows)) rows$level[i] else NA_character_
+        level = if ("level" %in% names(rows)) rows$level[i] else NA_character_,
+        w = if ("w" %in% names(rows)) rows$w[i] else NA_real_
       )
     }
   }
@@ -133,19 +134,7 @@ extract_findings_facts <- function(r) {
 }
 
 tpl <- function(..., .envir = parent.frame()) {
-  text <- paste0(...)
-  if (requireNamespace("glue", quietly = TRUE)) {
-    return(as.character(glue::glue(text, .envir = .envir, .null = "NA")))
-  }
-  # Minimal fallback without glue: replace {name} from .envir
-  out <- text
-  for (nm in ls(.envir, all.names = TRUE)) {
-    val <- get(nm, envir = .envir)
-    if (is.atomic(val) && length(val) == 1L) {
-      out <- gsub(paste0("\\{", nm, "\\}"), as.character(val), out, perl = TRUE)
-    }
-  }
-  out
+  as.character(glue::glue(..., .envir = .envir, .null = "NA"))
 }
 
 effect_phrase_tr <- function(type, path) {
@@ -160,6 +149,31 @@ effect_phrase_tr <- function(type, path) {
 
 is_unconditional_effect <- function(e) {
   is.null(e$level) || length(e$level) == 0L || is.na(e$level) || !nzchar(as.character(e$level))
+}
+
+conditional_indirect_effect <- function(e) {
+  e$type %in% c("indirect", "total_indirect") && !is_unconditional_effect(e)
+}
+
+conditional_indirect_level <- function(e, w, lang) {
+  level <- if (isTRUE(is.finite(e$w))) level_label(e$level, e$w, lang) else e$level
+  paste0(w, " = ", level)
+}
+
+conditional_indirect_plain <- function(facts, lang) {
+  effects <- Filter(conditional_indirect_effect, facts$effects)
+  vapply(effects, function(e) {
+    label <- effect_label(e$type, e$path, lang)
+    level <- conditional_indirect_level(e, facts$w, lang)
+    verdict <- if (anyNA(c(e$llci, e$ulci))) {
+      tx(lang, "g\u00fcven aral\u0131\u011f\u0131 hesaplanamad\u0131", "confidence interval unavailable")
+    } else if (isTRUE(e$supported)) {
+      tx(lang, "g\u00fcven aral\u0131\u011f\u0131 s\u0131f\u0131r\u0131 d\u0131\u015far\u0131da b\u0131rak\u0131yor", "the confidence interval excludes zero")
+    } else {
+      tx(lang, "g\u00fcven aral\u0131\u011f\u0131 s\u0131f\u0131r\u0131 i\u00e7eriyor", "the confidence interval includes zero")
+    }
+    paste0(label, " (", level, ") \u2014 ", verdict, ".")
+  }, character(1))
 }
 
 # APA-oriented scientific Turkish paragraphs (numbers injected only).
@@ -181,22 +195,25 @@ findings_scientific_paragraphs <- function(facts, lang = "tr") {
   ys <- paste(facts$y, collapse = ", ")
   ms <- if (length(facts$m)) paste(facts$m, collapse = ", ") else NULL
   ws <- if (length(facts$w)) as.character(facts$w) else NULL
+  ms_bit <- if (!is.null(ms)) paste0("; arac\u0131: ", ms) else ""
+  ws_bit <- if (!is.null(ws)) paste0("; d\u00fczenleyici: ", ws) else ""
   n <- facts$n
   paras <- character()
   paras <- c(paras, tpl(
     "Bu {kind_lab} analizi tam g\u00f6zlem say\u0131s\u0131 N = {n} ile y\u00fcr\u00fct\u00fclm\u00fc\u015ft\u00fcr ",
-    "(ba\u011f\u0131ms\u0131z: {xs}; ba\u011f\u0131ml\u0131: {ys}",
-    if (!is.null(ms)) paste0("; arac\u0131: ", ms) else "",
-    if (!is.null(ws)) paste0("; d\u00fczenleyici: ", ws) else "",
+    "(ba\u011f\u0131ms\u0131z: {xs}; ba\u011f\u0131ml\u0131: {ys}{ms_bit}{ws_bit}",
     "). \u00c7\u0131kar\u0131m, %{conf} {ci_lab} g\u00fcven aral\u0131\u011f\u0131na dayanmaktad\u0131r",
     if (!is.na(boot)) paste0(" (", boot, " yeniden \u00f6rnekleme)") else "",
     " (Preacher ve Hayes, 2004, 2008; Shrout ve Bolger, 2002)."))
   for (ef in facts$effects) {
     if (!ef$type %in% c("indirect", "direct", "total", "total_indirect")) next
-    if (!is_unconditional_effect(ef)) next
+    if (!is_unconditional_effect(ef) && !conditional_indirect_effect(ef)) next
     lab <- effect_phrase_tr(ef$type, ef$path)
+    if (conditional_indirect_effect(ef)) lab <- paste0(lab, " (", conditional_indirect_level(ef, ws, "tr"), ")")
     est <- fmt_num(ef$est); lo <- fmt_num(ef$llci); hi <- fmt_num(ef$ulci)
-    if (isTRUE(ef$supported)) {
+    if (anyNA(c(ef$llci, ef$ulci))) {
+      paras <- c(paras, tpl("{lab} i\u00e7in nokta kestirimi B = {est}. G\u00fcven aral\u0131\u011f\u0131 hesaplanamad\u0131."))
+    } else if (isTRUE(ef$supported)) {
       paras <- c(paras, tpl(
         "{lab} i\u00e7in nokta kestirimi B = {est} olup %{conf} GA [{lo}, {hi}] s\u0131f\u0131r\u0131 d\u0131\u015far\u0131da b\u0131rakm\u0131\u015ft\u0131r; ",
         "bu nedenle etki istatistiksel olarak anlaml\u0131 kabul edilmi\u015ftir."))
@@ -294,9 +311,14 @@ findings_scientific_paragraphs_en <- function(facts) {
     " (Preacher & Hayes, 2004, 2008; Shrout & Bolger, 2002)."))
   for (ef in facts$effects) {
     if (!ef$type %in% c("indirect", "direct", "total", "total_indirect")) next
-    if (!is_unconditional_effect(ef)) next
+    if (!is_unconditional_effect(ef) && !conditional_indirect_effect(ef)) next
     lab <- effect_label(ef$type, ef$path, "en")
+    if (conditional_indirect_effect(ef)) lab <- paste0(lab, " (", conditional_indirect_level(ef, facts$w, "en"), ")")
     est <- fmt_num(ef$est); lo <- fmt_num(ef$llci); hi <- fmt_num(ef$ulci)
+    if (anyNA(c(ef$llci, ef$ulci))) {
+      paras <- c(paras, tpl("For {lab}, B = {est}. The confidence interval could not be computed."))
+      next
+    }
     paras <- c(paras, tpl(
       "For {lab}, B = {est}, {conf}% CI [{lo}, {hi}]; ",
       if (isTRUE(ef$supported)) "the interval excludes zero, so the effect is statistically supported."
@@ -351,11 +373,11 @@ findings_plain_paragraphs <- function(facts, lang = "tr") {
   ys <- paste(facts$y, collapse = ", ")
   ms <- if (length(facts$m)) paste(facts$m, collapse = ", ") else NULL
   ws <- if (length(facts$w)) as.character(facts$w) else NULL
+  ms_bit <- if (!is.null(ms)) paste0(" ", ms, " \u00fczerinden") else ""
+  ws_bit <- if (!is.null(ws)) paste0(" ve ", ws, " d\u00fczeyine g\u00f6re") else ""
   paras <- character()
   paras <- c(paras, tpl(
-    "K\u0131saca: Bu analiz, {xs} ile {ys} aras\u0131ndaki ili\u015fkiyi",
-    if (!is.null(ms)) paste0(" ", ms, " \u00fczerinden") else "",
-    if (!is.null(ws)) paste0(" ve ", ws, " d\u00fczeyine g\u00f6re") else "",
+    "K\u0131saca: Bu analiz, {xs} ile {ys} aras\u0131ndaki ili\u015fkiyi{ms_bit}{ws_bit}",
     " say\u0131sal olarak \u00f6zetler. A\u015fa\u011f\u0131daki c\u00fcmleler yaln\u0131zca bu ko\u015fumdaki kestirimlere dayan\u0131r."))
   inds <- Filter(function(e) identical(e$type, "indirect") && is_unconditional_effect(e), facts$effects)
   dirs <- Filter(function(e) identical(e$type, "direct") && is_unconditional_effect(e), facts$effects)
@@ -371,6 +393,7 @@ findings_plain_paragraphs <- function(facts, lang = "tr") {
         "Arac\u0131 yol(lar) i\u00e7in g\u00fcven aral\u0131klar\u0131 s\u0131f\u0131r\u0131 i\u00e7eriyor; bu \u00f6rneklemde dolayl\u0131 ba\u011flant\u0131 net bi\u00e7imde desteklenmiyor."))
     }
   }
+  paras <- c(paras, conditional_indirect_plain(facts, "tr"))
   if (length(dirs)) {
     ok <- vapply(dirs, function(e) isTRUE(e$supported), logical(1))
     if (any(ok) && any(!ok)) {
@@ -440,6 +463,7 @@ findings_plain_paragraphs_en <- function(facts) {
       "The indirect path(s) are supported (CI excludes zero)."
       else "The indirect path(s) are not clearly supported (CI includes zero).")
   }
+  paras <- c(paras, conditional_indirect_plain(facts, "en"))
   if (length(facts$interactions)) {
     supported <- Filter(function(e) isTRUE(e$supported),facts$interactions)
     if (length(supported)) {
@@ -464,7 +488,6 @@ findings_plain_paragraphs_en <- function(facts) {
 
 # Optional local Ollama polish (temperature = 0). Reject output if numbers drift.
 ollama_polish_text <- function(text, lang = "tr") {
-  if (!isTRUE(getOption("CAfA.use_ollama", FALSE))) return(NULL)
   if (!requireNamespace("httr2", quietly = TRUE)) return(NULL)
   model <- getOption("CAfA.ollama_model", "llama3.2")
   host <- getOption("CAfA.ollama_host", "http://127.0.0.1:11434")

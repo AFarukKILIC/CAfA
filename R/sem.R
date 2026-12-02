@@ -18,11 +18,18 @@ parse_measurement <- function(text) {
 }
 
 bootstrap_cores <- function(cores, boot) {
-  if(is.null(cores)) cores <- getOption("CAfA.cores",max(1L,min(parallel::detectCores(logical=FALSE)-1L,16L),na.rm=TRUE))
+  if (boot < 300L) return(1L)
+  if (is.null(cores)) {
+    physical <- parallel::detectCores(logical = FALSE)
+    available <- if (is.na(physical)) 1L else max(1L, min(physical - 1L, 16L))
+    cores <- getOption("CAfA.cores", available)
+  }
   cores <- suppressWarnings(as.integer(cores))
   if(length(cores)!=1L || is.na(cores) || cores<1L) cores <- 1L
-  # Starting workers costs more than it saves for very small bootstraps.
-  if(boot<300L) 1L else min(cores,parallel::detectCores())
+  logical_cores <- parallel::detectCores()
+  if (is.na(logical_cores)) return(1L)
+  # lavaan caps the worker count at one below the available logical cores.
+  min(cores, max(1L, logical_cores - 1L))
 }
 
 run_latent <- function(data, graph, measurement, boot=5000L, conf=95, seed=2026L, ci=c("perc","bc"), cores=NULL, estimator=c("ML","WLSMV","ULSMV","MLR")) {
@@ -141,17 +148,14 @@ run_latent <- function(data, graph, measurement, boot=5000L, conf=95, seed=2026L
   args <- c(base, list(estimator = bootstrap_estimator, se = "bootstrap",
                        bootstrap = boot, iseed = as.integer(seed)))
   set.seed(as.integer(seed))
-  fit <- NULL
   if (cores > 1L) {
     # Workers must see the same package library as this session.
     old <- Sys.getenv("R_LIBS", unset = NA)
     Sys.setenv(R_LIBS = paste(.libPaths(), collapse = .Platform$path.sep))
     on.exit(if (is.na(old)) Sys.unsetenv("R_LIBS") else Sys.setenv(R_LIBS = old), add = TRUE)
-    fit <- tryCatch(suppressWarnings(do.call(lavaan::sem, c(args, list(parallel = "snow", ncpus = cores)))),
-                    error = function(e) NULL)
-    if (is.null(fit)) cores <- 1L
+    args <- c(args, list(parallel = "snow", ncpus = cores))
   }
-  if (is.null(fit)) fit <- call_lavaan(args)
+  fit <- call_lavaan(args)
   converged <- isTRUE(tryCatch(lavaan::lavInspect(fit, "converged"), error = function(e) FALSE))
   if (!converged) stop("SEM yak\u0131nsamad\u0131; \u00f6l\u00e7\u00fcm modelini ve veriyi inceleyin.", call. = FALSE)
   admissible <- isTRUE(tryCatch(suppressWarnings(lavaan::lavInspect(fit, "post.check")), error = function(e) FALSE))
@@ -159,6 +163,8 @@ run_latent <- function(data, graph, measurement, boot=5000L, conf=95, seed=2026L
     stop("SEM kabul edilemeyen \u00e7\u00f6z\u00fcm \u00fcretti (negatif varyans / kovaryans). \u00d6l\u00e7\u00fcm modelini, g\u00f6stergeleri ve \u00f6rneklem b\u00fcy\u00fckl\u00fc\u011f\u00fcn\u00fc inceleyin.", call. = FALSE)
   }
   draws <- tryCatch(lavaan::lavInspect(fit, "boot"), error = function(e) NULL)
+  # lavaan can return the point estimate with no draws after a worker failure.
+  if (!length(draws)) stop("SEM bootstrap \u00f6rnekleri \u00fcretilemedi.", call. = FALSE)
   failed <- length(attr(draws,'error.idx')); inadmissible <- length(attr(draws,'nonadmissible'))
   pe <- tryCatch(
     lavaan::parameterEstimates(fit, ci = TRUE, level = conf / 100,

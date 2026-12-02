@@ -1,9 +1,14 @@
 # Read tabular files without silently recoding categorical variables.
 read_data <- function(path, type = tools::file_ext(path), sep = ",", dec = ".", sheet = 1, encoding = "UTF-8") {
   type <- tolower(type)
+  read_delimited <- function() {
+    utils::read.table(path, header = TRUE, sep = sep, dec = dec,
+      fileEncoding = if (identical(encoding, "UTF-8")) "UTF-8-BOM" else encoding,
+      check.names = FALSE, na.strings = c("", "NA"), comment.char = "", quote = '"', fill = TRUE)
+  }
   d <- switch(type,
-    csv = utils::read.table(path, header = TRUE, sep = sep, dec = dec, fileEncoding = encoding, check.names = FALSE, na.strings = c("", "NA")),
-    txt = utils::read.table(path, header = TRUE, sep = sep, dec = dec, fileEncoding = encoding, check.names = FALSE, na.strings = c("", "NA")),
+    csv = read_delimited(),
+    txt = read_delimited(),
     xlsx = readxl::read_excel(path, sheet = sheet),
     xls = readxl::read_excel(path, sheet = sheet),
     sav = haven::read_sav(path, user_na = FALSE),
@@ -17,8 +22,8 @@ read_data <- function(path, type = tools::file_ext(path), sep = ",", dec = ".", 
 equation_text <- function(eq) paste(eq$y,"~",paste(eq$terms,collapse=" + "))
 
 # Equation-level OLS diagnostics for the drawn observed-variable model.
-model_diagnostics <- function(data, graph) {
-  s <- graph_spec(graph,names(data)); p <- path_design(data,s)
+model_diagnostics <- function(data, graph, center = FALSE) {
+  s <- graph_spec(graph,names(data)); p <- path_design(data,s,isTRUE(center))
   fits <- lapply(p$eqs,function(eq) {
     d <- as.data.frame(p$D[,c(eq$y,eq$terms),drop=FALSE]); names(d) <- c("y",paste0("x",seq_along(eq$terms)))
     fit <- stats::lm(y~.,data=d)
@@ -35,11 +40,13 @@ model_diagnostics <- function(data, graph) {
     },numeric(1))
     aux <- stats::lm.fit(cbind(1,mm),e^2)
     r2 <- 1-sum(aux$residuals^2)/sum((e^2-mean(e^2))^2)
+    cook <- stats::cooks.distance(fit)
+    standardized <- stats::rstandard(fit)
     data.frame(Denklem=equation_text(p$eqs[[i]]), N=length(e), Atlanan=p$omitted,
       Shapiro_p=if(length(e)<=5000 && stats::sd(e)>0) stats::shapiro.test(e)$p.value else NA_real_,
       BP_LM_p=stats::pchisq(length(e)*max(0,r2),df=ncol(mm),lower.tail=FALSE),
-      Maks_VIF=max(vifs), Cook_4n=sum(stats::cooks.distance(fit)>4/length(e)),
-      Artik_3=sum(abs(stats::rstandard(fit))>3))
+      Maks_VIF=max(vifs), Cook_4n=sum(is.finite(cook) & cook>4/length(e)),
+      Artik_3=sum(is.finite(standardized) & abs(standardized)>3))
   })
-  list(summary=do.call(rbind,rows), fits=fits, spec=s)
+  list(summary=do.call(rbind,rows), fits=fits, spec=s, center=isTRUE(center))
 }

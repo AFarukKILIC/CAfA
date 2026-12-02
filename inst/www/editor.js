@@ -7,6 +7,7 @@
   let columns = [], mode = 'move', selected = null, source = null, undo = [], drag = null;
   let pendingAdd = null;
   let svg, palette, root, initialized = false, suppressClick = false;
+  const edgeElements = new Map(), moderationElements = new Map();
   const $ = id => document.getElementById(id);
   const clone = v => JSON.parse(JSON.stringify(v));
   const key = e => e.from + '>' + e.to;
@@ -178,6 +179,7 @@
   function render() {
     if(!svg) return;
     const content=$('graph-content');content.replaceChildren();
+    edgeElements.clear();moderationElements.clear();
     function drawEdge(e, covariance=false) {
       const geo=geometry(e);if(!geo) return;
       const type=covariance?'covariance':'edge';
@@ -194,12 +196,14 @@
       hit.onclick=ev=>{ev.stopPropagation();select();};
       hit.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();select();}};
       group.append(hit);content.append(group);
+      edgeElements.set(type+':'+key(e),group);
     }
     graph.edges.forEach(e=>drawEdge(e));
     graph.moderations.forEach(e=>{
       const geo=geometry(e),w=node(e.moderator);if(!geo||!w) return;
       const line=element('path',{d:`M ${w.px} ${w.py+29} L ${geo.x} ${geo.y}`,'class':'mod-line','marker-end':'url(#cafa-mod-arrow)',tabindex:0,role:'button','aria-label':'Düzenleyici bağlantısı: '+w.variable});
       line.onclick=ev=>{ev.stopPropagation();selected={type:'mod',id:key(e)};if(mode==='delete') removeSelected();else renderSelection();};content.append(line);
+      moderationElements.set(key(e),line);
     });
     graph.covariances.forEach(e=>drawEdge(e,true));
     graph.nodes.forEach(n=>{
@@ -219,6 +223,12 @@
       content.append(group);
     });
     renderPalette();renderSelection();
+  }
+  function moveEdges(edges,type) {
+    for(const e of edges){
+      const geo=geometry(e), group=edgeElements.get(type+':'+key(e));
+      if(geo&&group) for(const path of group.children) path.setAttribute('d',geo.d);
+    }
   }
   function download(name,type,content) {
     const url=URL.createObjectURL(new Blob([content],{type}));
@@ -267,11 +277,11 @@
         // Preserve the pointer target while dragging.
         const group=Array.from($("graph-content").children).find(el=>el.getAttribute("data-node-id")===n.id);
         if(group) group.setAttribute("transform",`translate(${n.px},${n.py})`);
-        graph.edges.forEach((e,i)=>{const geo=geometry(e);if(geo) Array.from($("graph-content").children[i].children).forEach(el=>el.setAttribute("d",geo.d));});
-        graph.moderations.forEach((e,i)=>{const geo=geometry(e),w=node(e.moderator);if(geo&&w) $("graph-content").children[graph.edges.length+i].setAttribute("d",`M ${w.px} ${w.py+29} L ${geo.x} ${geo.y}`);});
-        graph.covariances.forEach((e,i)=>{
-          const geo=geometry(e), group=$('graph-content').children[graph.edges.length+graph.moderations.length+i];
-          if(geo&&group) for(const path of group.children) path.setAttribute('d',geo.d);
+        moveEdges(graph.edges,'edge');
+        moveEdges(graph.covariances,'covariance');
+        graph.moderations.forEach(e=>{
+          const geo=geometry(e), w=node(e.moderator), line=moderationElements.get(key(e));
+          if(geo&&w&&line) line.setAttribute('d',`M ${w.px} ${w.py+29} L ${geo.x} ${geo.y}`);
         });
       }
     };
@@ -290,24 +300,26 @@
       if(e.key==='Escape'){selected=null;source=null;setMode('move');}
     };
     Shiny.addCustomMessageHandler('cafa-columns',msg=>{columns=msg.columns||[];renderPalette();});
-    Shiny.addCustomMessageHandler('cafa-graph',msg=>{graph={...emptyGraph(),...clone(msg.graph)};graph.covariances=graph.covariances||[];undo=[];selected=null;source=null;send();});
+    Shiny.addCustomMessageHandler('cafa-graph',msg=>{
+      graph={...emptyGraph(),...clone(msg.graph)};
+      graph.covariances=graph.covariances||[];
+      undo=[];selected=null;source=null;drag=null;
+      render();
+    });
     Shiny.addCustomMessageHandler('cafa-page',msg=>document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===msg.page)));
     let runEnabled=false;
-    const runLabel={tr:'Analizi çalıştır',en:'Run analysis'};
-    const runBusy={tr:'Hesaplanıyor...',en:'Computing...'};
     const setRunBusy=busy=>{
       const b=document.getElementById('run');
       if(!b) return;
-      const lang=(document.documentElement.lang||'tr').toLowerCase().startsWith('en')?'en':'tr';
       if(busy){
-        if(!b.dataset.idleLabel) b.dataset.idleLabel=b.textContent.trim()||runLabel[lang];
         b.classList.add('is-busy');
         b.disabled=true;
         b.setAttribute('aria-disabled','true');
-        b.innerHTML='<span class="run-spinner" aria-hidden="true"></span>'+(runBusy[lang]||runBusy.tr);
+        b.innerHTML='<span class="run-spinner" aria-hidden="true"></span>Hesaplanıyor...';
       } else {
         b.classList.remove('is-busy');
-        b.textContent=b.dataset.idleLabel||runLabel[lang]||runLabel.tr;
+        // language.js translates this source label using the current language.
+        b.textContent='Analizi çalıştır';
         b.disabled=!runEnabled;
         b.classList.toggle('is-disabled',!runEnabled);
         b.setAttribute('aria-disabled',String(!runEnabled));
@@ -337,7 +349,7 @@
       if(!run||run.disabled||run.classList.contains('is-busy')) return;
       setAnalyzing(true);
     });
-    setMode('move');send();Shiny.setInputValue('graph_ready',Date.now(),{priority:'event'});
+    setMode('move');Shiny.setInputValue('graph_ready',Date.now(),{priority:'event'});
   }
   document.addEventListener('DOMContentLoaded',init);
   if(window.jQuery) window.jQuery(document).on('shiny:connected',init);

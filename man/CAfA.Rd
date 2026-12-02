@@ -24,7 +24,7 @@ run_path(data, graph, boot = 5000L, conf = 95, seed = 2026L,
 run_latent(data, graph, measurement, boot = 5000L, conf = 95, seed = 2026L,
            ci = c("perc", "bc"), cores = NULL,
            estimator = c("ML", "WLSMV", "ULSMV", "MLR"))
-model_diagnostics(data, graph)
+model_diagnostics(data, graph, center = FALSE)
 \method{print}{cafa_result}(x, ...)
 }
 \arguments{
@@ -48,7 +48,7 @@ model_diagnostics(data, graph)
 \item{conf}{Confidence percentage, from 80 to 99.9.}
 \item{seed}{Nonnegative integer random seed.}
 \item{se}{"ols" for classical or "hc3" for heteroscedasticity-consistent standard errors of regression coefficients.}
-\item{center}{Mean center the variables that form interactions.}
+\item{center}{Mean center the variables that form interactions in the observed path analysis or its diagnostics.}
 \item{probe}{Moderator values for conditional effects: "sd" for the mean and plus/minus one standard deviation, "pct" for the 16th, 50th and 84th percentiles. A dichotomous moderator is probed at its two values.}
 \item{ci}{"perc" for percentile or "bc" for bias-corrected bootstrap intervals.}
 \item{cores}{Cores used by the latent bootstrap; NULL chooses automatically.}

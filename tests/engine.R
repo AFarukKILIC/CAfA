@@ -48,6 +48,21 @@ jn <- r$tables$jn; cut <- jn$W_to[jn$path=="M → Y"][1]
 if(cut<max(d$W[-1])) {t <- (b["M"]+b["M:W"]*cut)/sqrt(V["M","M"]+2*cut*V["M","M:W"]+cut^2*V["M:W","M:W"]); stopifnot(near(abs(t),qt(.975,fit$df.residual),1e-6))}
 cat("PASS conditional effects, index of moderated mediation, Johnson-Neyman\n")
 
+linear <- johnson_neyman(1, 1, 1, 0, 1, 1, -2:2)
+tangent <- johnson_neyman(0, 2, 0, 0, 1, 1, -2:2)
+stopifnot(identical(linear$Significant, c(FALSE,TRUE)), linear$W_to[1L]==0,
+          nrow(tangent)==2L, all(tangent$W_from < tangent$W_to),
+          conditional_se(1,1,-1,1-.Machine$double.eps)==0)
+leverage_data <- data.frame(X=c(rep(0,19),1),Y=seq_len(20))
+leverage_graph <- model_graph(4L,"X","Y","M")
+leverage_data$M <- d$M[seq_len(20)]
+hc3_error <- tryCatch(ols_fit(list(y="Y",terms="X"),as.matrix(leverage_data),se="hc3"),
+                      error=conditionMessage)
+leverage_diag <- model_diagnostics(leverage_data,leverage_graph)
+stopifnot(is.character(hc3_error), grepl("HC3",hc3_error,fixed=TRUE),
+          all(is.finite(leverage_diag$summary$Cook_4n)), all(is.finite(leverage_diag$summary$Artik_3)))
+cat("PASS exact leverage and Johnson-Neyman linear and repeated roots\n")
+
 # Mediation: total = direct + indirect, standardisation, contrasts, reproducibility.
 g6 <- model_graph(6L,"X","Y",c("M","M2")); r6 <- run_path(d,g6,boot=2000); e6 <- r6$tables$effects
 tot <- coef(lm(Y~X,d[-1,]))["X"]
@@ -108,6 +123,22 @@ stopifnot(!f95$interactions[[1L]]$supported,f90$interactions[[1L]]$supported,
           !f95$slopes[[1L]]$supported,f90$slopes[[1L]]$supported,
           result_sections(rf)$coefficients$sig[ix])
 cat("PASS finite bootstrap scaling and confidence-level decisions in summaries\n")
+
+named_data <- d
+names(named_data)[match(c("M","W"),names(named_data))] <- c("M {1}","W {2}")
+named_result <- run_path(named_data,model_graph(59L,"X","Y","M {1}","W {2}"),boot=100)
+for (language in c("tr","en")) {
+  findings <- generate_summary_findings(named_result, language, polish=FALSE)
+  if (language=="tr") {
+    stopifnot(grepl("M {1}",findings$scientific[1L],fixed=TRUE),
+              grepl("W {2}",findings$plain[1L],fixed=TRUE))
+  }
+  for (paragraphs in list(findings$scientific, findings$plain)) {
+    stopifnot(any(grepl("M {1}", paragraphs, fixed=TRUE)),
+              sum(grepl("W {2} =", paragraphs, fixed=TRUE))==3L)
+  }
+}
+cat("PASS literal variable names and conditional indirect effects in both summary languages\n")
 
 # Bootstrap intervals agree with lavaan's own bootstrap within Monte Carlo error.
 if(requireNamespace("lavaan",quietly=TRUE)) {

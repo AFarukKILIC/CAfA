@@ -4,7 +4,6 @@ app_server <- function(input,output,session) {
   diagram_serial <- 0L
   diagnostics <- shiny::reactiveVal(NULL)
   graph <- shiny::reactiveVal(empty_graph())
-  pending_graph <- NULL
   pending_project <- NULL
   import_info <- shiny::reactiveVal(NULL)
   import_dirty <- shiny::reactiveVal(FALSE)
@@ -29,10 +28,31 @@ app_server <- function(input,output,session) {
   shiny::observeEvent(input$navigate,navigate(input$navigate))
   send_graph <- function(g) {
     graph(g)
+    clear_run_error()
     session$sendCustomMessage("cafa-graph",list(graph=g))
   }
-  latent <- shiny::reactive(identical(input$engine,"latent"))
-  measurement <- shiny::reactive(if(is.null(input$measurement)) "" else input$measurement)
+  engine <- shiny::reactiveVal("path")
+  measurement <- shiny::reactiveVal("")
+  latent <- shiny::reactive(identical(engine(),"latent"))
+  shiny::observeEvent(input$engine, {
+    if (!identical(engine(), input$engine)) {
+      engine(input$engine)
+      clear_run_error()
+    }
+  }, priority = 100)
+  shiny::observeEvent(input$measurement, {
+    if (!identical(measurement(), input$measurement)) {
+      measurement(input$measurement)
+      clear_run_error()
+    }
+  }, priority = 100)
+  set_model_controls <- function(mode, syntax) {
+    # Server state must be available before the browser echoes the input updates.
+    engine(mode)
+    measurement(syntax)
+    shiny::updateRadioButtons(session,"engine",selected=mode)
+    shiny::updateTextAreaInput(session,"measurement",value=syntax)
+  }
   validate_project_graph <- function(proj) {
     columns <- names(dataset())
     if(identical(proj$engine,"latent")) columns <- union(names(parse_measurement(proj$measurement)),columns)
@@ -42,7 +62,7 @@ app_server <- function(input,output,session) {
     if(is.null(dataset())) return(character())
     if(latent()) {
       mm <- tryCatch(parse_measurement(measurement()), error = function(e) list())
-      c(names(mm), names(dataset()))
+      union(names(mm), names(dataset()))
     } else names(dataset())
   })
   send_columns <- function() {
@@ -63,10 +83,29 @@ app_server <- function(input,output,session) {
     shiny::updateSelectizeInput(session,"m",choices=nm,selected=if(reset) intersect("M",nm) else shiny::isolate(input$m))
     shiny::updateSelectizeInput(session,"cov",choices=nm,selected=if(reset) character() else shiny::isolate(input$cov))
   }
-  shiny::observeEvent(list(input$engine,input$apply_measurement),tryCatch({send_columns(); update_choices()},error=notify_error),ignoreInit=TRUE)
+  shiny::observeEvent(list(engine(),measurement(),input$apply_measurement),tryCatch({send_columns(); update_choices()},error=notify_error),ignoreInit=TRUE)
   shiny::observeEvent(input$graph_ready,{
     tryCatch(send_columns(),error=notify_error); session$sendCustomMessage("cafa-graph",list(graph=graph()))
   })
+  set_data <- function(d, demo_graph = NULL) {
+    dataset(d)
+    result(NULL); diagnostics(NULL)
+    update_choices(reset = TRUE)
+    send_columns()
+    if (!is.null(demo_graph)) {
+      send_graph(demo_graph)
+    } else if (!is.null(pending_project)) {
+      tryCatch({
+        validate_project_graph(pending_project)
+        send_graph(pending_project$graph)
+        pending_project <<- NULL
+        navigate("builder")
+      }, error = function(e) {
+        send_graph(empty_graph())
+        notify_error(e)
+      })
+    } else send_graph(empty_graph())
+  }
   import_file <- function() {
     if(is.null(input$file)) stop("\u00d6nce veri dosyas\u0131 se\u00e7in.")
     sheet <- if(grepl("^[0-9]+$",input$sheet)) as.integer(input$sheet) else input$sheet
@@ -74,7 +113,7 @@ app_server <- function(input,output,session) {
     fname <- if (is.null(input$file$name) || !nzchar(input$file$name)) "dosya" else as.character(input$file$name)
     import_info(list(name=fname,sep=input$sep,dec=input$dec,sheet=sheet,encoding=input$encoding))
     import_dirty(FALSE)
-    dataset(d)
+    set_data(d)
     l <- shiny::isolate(lang())
     shiny::showNotification(
       shiny::HTML(paste0(
@@ -98,42 +137,29 @@ app_server <- function(input,output,session) {
     set.seed(42); n <- 250; X <- stats::rnorm(n); W <- stats::rnorm(n)
     M <- .6*X+.25*X*W+stats::rnorm(n); M2 <- .3*X+.4*M+stats::rnorm(n)
     Y <- .2*X+.5*M+.2*M*W+stats::rnorm(n)
-    pending_graph <<- model_graph(7L,"X","Y","M","W")
     pending_project <<- NULL
     import_info(list(name=paste0("CAfA example ",mode," (seed 42)"),demo=TRUE,mode=mode))
     import_dirty(FALSE)
     d <- data.frame(X=X,M=M,M2=M2,Y=Y,W=W)
     for(v in c("X","M","Y","W")) for(j in 1:3) d[[paste0(v,j)]] <- d[[v]] + stats::rnorm(n,sd=.4)
-    dataset(d)
-    shiny::updateRadioButtons(session,"engine",selected=if(identical(mode,"latent")) "latent" else "path")
-    if(identical(mode,"latent")) {
-      shiny::updateTextAreaInput(session,"measurement",value="X =~ X1 + X2 + X3\nM =~ M1 + M2 + M3\nY =~ Y1 + Y2 + Y3\nW =~ W1 + W2 + W3")
-    }
+    syntax <- if (identical(mode,"latent")) "X =~ X1 + X2 + X3\nM =~ M1 + M2 + M3\nY =~ Y1 + Y2 + Y3\nW =~ W1 + W2 + W3" else measurement()
+    set_model_controls(mode, syntax)
+    set_data(d, model_graph(7L,"X","Y","M","W"))
     navigate("builder")
   }
   shiny::observeEvent(input$demo_path,load_demo("path"))
   shiny::observeEvent(input$demo_latent,load_demo("latent"))
   shiny::observeEvent(input$builder_demo_path,load_demo("path"))
   shiny::observeEvent(input$builder_demo_latent,load_demo("latent"))
-  shiny::observeEvent(dataset(),{
-    result(NULL); diagnostics(NULL)
-    tryCatch({update_choices(reset=TRUE); send_columns()},error=notify_error)
-    if(!is.null(pending_graph)) {
-      send_graph(pending_graph)
-      pending_graph <<- NULL
-    } else if(!is.null(pending_project)) {
-      tryCatch({
-        validate_project_graph(pending_project)
-        send_graph(pending_project$graph)
-        pending_project <<- NULL
-        navigate("builder")
-      },error=notify_error)
-    } else send_graph(empty_graph())
-  })
   shiny::observeEvent(input$graph_state,{
     tryCatch({
-      if(!is.character(input$graph_state) || nchar(input$graph_state,type="bytes")>500000L) stop("Model \u00e7izimi \u00e7ok b\u00fcy\u00fck.")
-      graph(jsonlite::fromJSON(input$graph_state,simplifyVector=FALSE))
+      state <- input$graph_state
+      if(!is.character(state) || length(state)!=1L || is.na(state) || nchar(state,type="bytes")>500000L) stop("Model \u00e7izimi \u00e7ok b\u00fcy\u00fck.")
+      g <- jsonlite::fromJSON(state,simplifyVector=FALSE)
+      if (!identical(graph(), g)) {
+        graph(g)
+        clear_run_error()
+      }
     },error=notify_error)
   })
   shiny::observeEvent(input$graph_file,{
@@ -157,12 +183,19 @@ app_server <- function(input,output,session) {
   shiny::observeEvent(input$project_file,{
     tryCatch({
       if(is.null(input$project_file)) return()
-      raw <- paste(readLines(input$project_file$datapath,warn=FALSE,encoding="UTF-8"),collapse="\n")
+      path <- input$project_file$datapath
+      if (!isTRUE(file.info(path)$size <= 500000L)) stop("Proje dosyas\u0131 500 KB'den k\u00fc\u00e7\u00fck olmal\u0131.")
+      raw <- paste(readLines(path,warn=FALSE,encoding="UTF-8"),collapse="\n")
       proj <- jsonlite::fromJSON(raw,simplifyVector=FALSE)
-      if(!is.list(proj) || !identical(as.integer(proj$version),1L)) stop("Proje dosyas\u0131 desteklenmiyor.")
+      if(!is.list(proj) || !isTRUE(proj$version == 1)) stop("Proje dosyas\u0131 desteklenmiyor.")
+      if (is.null(proj$engine)) proj$engine <- engine()
+      if (!identical(proj$engine,"path") && !identical(proj$engine,"latent")) stop("Proje analiz motoru desteklenmiyor.")
+      if (is.null(proj$measurement)) proj$measurement <- measurement()
+      if (!is.character(proj$measurement) || length(proj$measurement)!=1L || is.na(proj$measurement) ||
+          (!is.null(proj$graph) && !is.list(proj$graph))) stop("Proje dosyas\u0131 desteklenmiyor.")
       if(!is.null(dataset())) validate_project_graph(proj)
-      if(!is.null(proj$engine)) shiny::updateRadioButtons(session,"engine",selected=proj$engine)
-      if(!is.null(proj$measurement)) shiny::updateTextAreaInput(session,"measurement",value=proj$measurement)
+      set_model_controls(proj$engine,proj$measurement)
+      clear_run_error()
       if(is.list(proj$options)) {
         o <- proj$options
         if(!is.null(o$boot)) shiny::updateNumericInput(session,"boot",value=o$boot)
@@ -204,7 +237,7 @@ app_server <- function(input,output,session) {
                       ". X, M, Y ve W i\u00e7in \u00f6l\u00e7\u00fcm sat\u0131r\u0131 tan\u0131mlay\u0131n."), call.=FALSE)
         }
       }
-      design <- if(latent()) NULL else path_design(dataset(),s)
+      design <- if(latent()) NULL else path_design(dataset(),s,isTRUE(input$center))
       list(spec=s,design=design,error=NULL)
     },error=function(e) list(error=conditionMessage(e)))
   })
@@ -256,7 +289,7 @@ app_server <- function(input,output,session) {
     tryCatch({
       if(latent()) stop("Gizil modellerin y\u00fckleri, uyum indeksleri ve varyanslar\u0131 analiz sonu\u00e7lar\u0131nda sunulur; OLS tan\u0131lar\u0131 yaln\u0131zca g\u00f6zlenen modeller i\u00e7indir.")
       checked <- graph_check(); if(!is.null(checked$error)) stop(checked$error,call.=FALSE)
-      d <- model_diagnostics(dataset(),graph())
+      d <- model_diagnostics(dataset(),graph(),center=isTRUE(input$center))
       diagnostics(d)
       shiny::updateSelectInput(session,"equation",choices=stats::setNames(names(d$fits),d$summary$Denklem))
       navigate("assumptions")
@@ -364,9 +397,6 @@ app_server <- function(input,output,session) {
           tx(l, "W'nin ana etkisi, etkile\u015fimler ve kovaryatlar denklemlere otomatik eklenir.",
              "The main effect of W, interactions and covariates are added to the equations automatically."))))
   })
-  shiny::observeEvent(list(input$graph_state, input$engine, input$measurement, input$reimport, input$file), {
-    clear_run_error()
-  }, ignoreInit = TRUE)
   output$plan_summary <- shiny::renderUI({
     checked <- graph_check(); l <- lang()
     if(!is.null(checked$error)) return(shiny::p(class="cafa-hint",tx(l,"\u00d6nce tuvaldeki uyar\u0131y\u0131 giderin.","Resolve the canvas warning first.")))
@@ -463,10 +493,10 @@ app_server <- function(input,output,session) {
         cta_label = tx(l, "Model kurucuya git", "Go to model builder"),
         lang = l))
     }
-    if (!identical(graph_check()$spec, diagnostics()$spec)) {
+    if (!identical(graph_check()$spec, diagnostics()$spec) || !identical(isTRUE(input$center), diagnostics()$center)) {
       shiny::div(class = "cafa-notice cafa-warning",
-        tx(l, "\u00c7izim de\u011fi\u015fti; bu tan\u0131lar \u00f6nceki modele aittir. Yenileyin.",
-           "The drawing changed; these diagnostics belong to the previous model. Refresh them."))
+        tx(l, "\u00c7izim veya merkezleme ayar\u0131 de\u011fi\u015fti. Tan\u0131lar\u0131 yenileyin.",
+           "The drawing or centering setting changed. Refresh the diagnostics."))
     } else {
       shiny::div(class = "cafa-notice",
         tx(l, "Tan\u0131lar tuvaldeki modele aittir. Tasar\u0131mla ilgili ko\u015fullar\u0131 ayr\u0131ca de\u011ferlendirin.",

@@ -125,6 +125,7 @@ workflow_strip <- function(active = c("data", "model", "results", "summary")) {
 }
 
 create_app <- function() {
+  if (is.null(getOption("shiny.maxRequestSize"))) options(shiny.maxRequestSize = 50 * 1024^2)
   shiny::addResourcePath("cafa-assets", app_assets())
   logo_mark <- shiny::span(class = "cafa-logo-mark", `aria-hidden` = "true")
   theme <- bslib::bs_theme(
@@ -154,11 +155,11 @@ create_app <- function() {
       shiny::tags$script(src = "cafa-assets/theme.js?v=0.6"),
       shiny::tags$link(rel = "stylesheet", href = "cafa-assets/cafa.css?v=0.6-logo"),
       shiny::tags$link(rel = "stylesheet", href = "cafa-assets/themes.css?v=0.6"),
-      shiny::tags$script(src = "cafa-assets/editor.js?v=0.6", defer = NA),
-      shiny::tags$script(src = "cafa-assets/language.js?v=0.6", defer = NA),
+      shiny::tags$script(src = "cafa-assets/editor.js?v=0.6-fixes", defer = NA),
+      shiny::tags$script(src = "cafa-assets/language.js?v=0.6-fixes", defer = NA),
       shiny::tags$script(src = "cafa-assets/export.js?v=0.6", defer = NA),
       shiny::tags$script(src = "cafa-assets/tour.js?v=0.6", defer = NA),
-      shiny::tags$script(src = "cafa-assets/tips.js?v=0.6", defer = NA)),
+      shiny::tags$script(src = "cafa-assets/tips.js?v=0.6-fixes", defer = NA)),
     shiny::div(id = "language-gate", class = "language-gate", role = "dialog", `aria-modal` = "true", `aria-labelledby` = "language-title",
       shiny::div(class = "language-card",
         shiny::h1(id = "language-title", class = "language-brand",

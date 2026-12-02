@@ -34,6 +34,18 @@ stopifnot(inherits(try(graph_spec(invalid,names(d)),silent=TRUE),"try-error"))
 
 ols <- run_path(d,g,boot=100,conf=90)
 stopifnot(nrow(ols$tables$effects)==4L)
+named <- g
+named_data <- d
+labels <- c("C", "B C", "A B", "A")
+names(named_data)[seq_along(labels)] <- labels
+for (i in seq_along(labels)) named$nodes[[i]]$variable <- labels[i]
+named_result <- run_path(named_data,named,boot=100)
+coefficients <- named_result$tables$coefficients
+for (pair in list(c("C","A B"), c("B C","A"))) {
+  row <- coefficients[coefficients$Outcome==pair[2L] & coefficients$Term==pair[1L], ]
+  expected <- paste0(fmt_num(row$b), significance_stars(row$p))
+  stopifnot(identical(named_result$edge_labels[[paste(pair,collapse=">")]], expected))
+}
 plain <- g
 plain$covariances <- NULL
 stopifnot(identical(ols$tables,run_path(d,plain,boot=100,conf=90)$tables))
@@ -62,6 +74,8 @@ g$covariances <- list(y_pair)
 invisible(check_covariances(g,FALSE,TRUE))
 
 file <- tempfile(fileext=".docx")
+# Undefined significance is allowed in a report row.
+r$tables$jn <- data.frame(path="X \u2192 Y", W_from=0, W_to=1, Significant=NA, Direction="+", Percent=100)
 result_docx(r,file,"tr")
 xml <- paste(readLines(unz(file,"word/document.xml"),encoding="UTF-8",warn=FALSE),collapse="")
 stopifnot(grepl("%90 Alt",xml,fixed=TRUE), !grepl("%95 Alt",xml,fixed=TRUE))

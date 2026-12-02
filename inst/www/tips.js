@@ -77,8 +77,8 @@
     schedule(document);
     initDropzone();
   });
-  if (window.Shiny) {
-    document.addEventListener('shiny:connected', function () {
+  if (window.jQuery) {
+    jQuery(document).on('shiny:connected', function () {
       schedule(document);
       initDropzone();
     });

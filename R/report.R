@@ -300,7 +300,7 @@ result_svg <- function(graph, r=NULL) {
 
 # Conditional effect of a moderated path across W with its confidence band.
 plot_moderation <- function(m, label, conf=95, lang="tr") {
-  w <- seq(m$range[1],m$range[2],length.out=200L); est <- m$b+m$q*w; half <- m$crit*sqrt(m$vbb+2*w*m$vbq+w^2*m$vqq)
+  w <- seq(m$range[1],m$range[2],length.out=200L); est <- m$b+m$q*w; half <- m$crit*conditional_se(w,m$vbb,m$vbq,m$vqq)
   old <- graphics::par(mar=c(4.2,4.4,2.6,1),family="sans"); on.exit(graphics::par(old))
   graphics::plot(w,est,type="n",ylim=range(est-half,est+half,0),xlab=m$w,ylab=paste(tx(lang,"Ko\u015fullu etki:","Conditional effect:"),label),
                  main=paste0(label," | ",m$w,"  (%",conf," ",tx(lang,"g\u00fcven band\u0131","confidence band"),")"),cex.main=1,font.main=1,las=1,bty="l")
@@ -338,7 +338,7 @@ result_docx <- function(r, file, lang="tr", image=NULL) {
       ft <- flextable::flextable(sec$table)
       ft <- flextable::theme_booktabs(ft); ft <- flextable::fontsize(ft,size=9,part="all"); ft <- flextable::font(ft,fontname="Times New Roman",part="all")
       ft <- flextable::align(ft,j=which(left),align="left",part="all"); ft <- flextable::align(ft,j=which(!left),align="right",part="all")
-      if(any(sec$sig)) ft <- flextable::bold(ft,i=which(sec$sig),part="body")
+      if(any(sec$sig, na.rm = TRUE)) ft <- flextable::bold(ft,i=which(sec$sig),part="body")
       ft <- flextable::set_table_properties(flextable::autofit(ft),layout="autofit",width=1)
       doc <- flextable::body_add_flextable(doc,ft,align="left")
     }

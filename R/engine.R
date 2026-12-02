@@ -89,7 +89,11 @@ ols_fit <- function(eq, D, se="ols", level=.95) {
   if(f$rank<k || df<3L) stop("Tekil model veya yetersiz art\u0131k serbestlik derecesi.",call.=FALSE)
   bread <- chol2inv(chol(crossprod(X))); r <- f$residuals; rss <- sum(r^2)
   V <- if(se=="hc3") {
-    h <- rowSums((X%*%bread)*X); bread%*%crossprod(X*(r/(1-h)))%*%bread
+    leverage_gap <- 1 - rowSums((X %*% bread) * X)
+    if (any(!is.finite(leverage_gap) | leverage_gap <= sqrt(.Machine$double.eps))) {
+      stop("Bir g\u00f6zlemin kald\u0131ra\u00e7 de\u011feri 1 veya 1'e \u00e7ok yak\u0131n oldu\u011fu i\u00e7in HC3 standart hatalar\u0131 hesaplanam\u0131yor.", call. = FALSE)
+    }
+    bread %*% crossprod(X * (r / leverage_gap)) %*% bread
   } else bread*rss/df
   dimnames(V) <- list(colnames(X),colnames(X))
   b <- stats::setNames(f$coefficients,colnames(X)); s <- sqrt(diag(V)); t <- b/s; tc <- stats::qt(1-(1-level)/2,df)
@@ -147,14 +151,36 @@ probe_levels <- function(w, probe="sd") {
 
 significance_stars <- function(p) ifelse(is.na(p),"",ifelse(p<.001,"***",ifelse(p<.01,"**",ifelse(p<.05,"*",""))))
 
+conditional_se <- function(w, vbb, vbq, vqq) {
+  sqrt(pmax(0, vbb + 2*w*vbq + w^2*vqq))
+}
+
 # Regions of W where a moderated effect differs from zero (Johnson-Neyman).
 johnson_neyman <- function(b, q, vbb, vbq, vqq, crit, w) {
-  a <- q^2-crit^2*vqq; b2 <- 2*(b*q-crit^2*vbq); c0 <- b^2-crit^2*vbb; disc <- b2^2-4*a*c0
-  roots <- if(abs(a)>1e-14 && disc>=0) sort((-b2+c(-1,1)*sqrt(disc))/(2*a)) else numeric()
+  crit2 <- crit^2
+  a <- q^2 - crit2*vqq
+  b2 <- 2*(b*q - crit2*vbq)
+  c0 <- b^2 - crit2*vbb
+  tol <- 8*.Machine$double.eps
+  roots <- numeric()
+  if (abs(a) <= tol*max(q^2, abs(crit2*vqq))) {
+    if (abs(b2) > 2*tol*max(abs(b*q), abs(crit2*vbq))) roots <- -c0/b2
+  } else {
+    disc <- b2^2 - 4*a*c0
+    disc_tol <- tol*max(b2^2, abs(4*a*c0))
+    if (abs(disc) <= disc_tol) {
+      roots <- -b2/(2*a)
+    } else if (disc > 0) {
+      # Compute the larger numerator first to avoid subtracting nearly equal terms.
+      numerator <- -(b2 + if (b2 >= 0) sqrt(disc) else -sqrt(disc))/2
+      roots <- c(numerator/a, c0/numerator)
+    }
+  }
+  roots <- sort(unique(roots[is.finite(roots)]))
   range <- range(w); cuts <- c(range[1],roots[roots>range[1] & roots<range[2]],range[2])
   mid <- (cuts[-1L]+cuts[-length(cuts)])/2; est <- b+q*mid
   data.frame(W_from=cuts[-length(cuts)],W_to=cuts[-1L],
-             Significant=abs(est)/sqrt(vbb+2*mid*vbq+mid^2*vqq)>crit,Direction=ifelse(est>0,"+","-"),
+             Significant=abs(est)>crit*conditional_se(mid,vbb,vbq,vqq),Direction=ifelse(est>0,"+","-"),
              Percent=100*vapply(seq_along(mid),function(i) mean(w>=cuts[i] & (w<cuts[i+1L] | (i==length(mid) & w<=cuts[i+1L]))),numeric(1)),stringsAsFactors=FALSE)
 }
 
@@ -264,8 +290,10 @@ run_path <- function(data, graph, boot=5000L, conf=95, seed=2026L, se=c("ols","h
     for(k in which(e$mod)) {
       f <- fits[[match(e$to[k],p$outcomes)]]; ib <- e$from[k]; iq <- interaction_name(e$from[k],s$w); label <- paste(e$from[k],"\u2192",e$to[k])
       b <- f$coef[[ib]]; q <- f$coef[[iq]]; vbb <- f$V[ib,ib]; vbq <- f$V[ib,iq]; vqq <- f$V[iq,iq]; crit <- stats::qt(1-(1-level)/2,f$df)
-      est <- b+q*probes$w; sd <- sqrt(vbb+2*probes$w*vbq+probes$w^2*vqq)
-      slopes[[length(slopes)+1L]] <- data.frame(path=label,level=probes$level,w=probes$w,Est=est,SE=sd,t=est/sd,p=2*stats::pt(-abs(est/sd),f$df),LLCI=est-crit*sd,ULCI=est+crit*sd,stringsAsFactors=FALSE)
+      est <- b+q*probes$w; sd <- conditional_se(probes$w,vbb,vbq,vqq)
+      t <- est/sd
+      t[is.nan(t)] <- NA_real_
+      slopes[[length(slopes)+1L]] <- data.frame(path=label,level=probes$level,w=probes$w,Est=est,SE=sd,t=t,p=2*stats::pt(-abs(t),f$df),LLCI=est-crit*sd,ULCI=est+crit*sd,stringsAsFactors=FALSE)
       if(length(unique(w))>2L) regions[[length(regions)+1L]] <- cbind(path=label,johnson_neyman(b,q,vbb,vbq,vqq,crit,w),stringsAsFactors=FALSE)
       moderation[[label]] <- list(b=b,q=q,vbb=vbb,vbq=vbq,vqq=vqq,crit=crit,range=range(w),w=s$w,probes=probes$w)
     }
@@ -276,7 +304,10 @@ run_path <- function(data, graph, boot=5000L, conf=95, seed=2026L, se=c("ols","h
   tables$fit <- path_fit_measures(p, s)
   tables$descriptives <- descriptive_statistics(scores)
   coefs <- tables$coefficients
-  term_label <- function(to,term) {i <- match(paste(to,term),paste(coefs$Outcome,coefs$Term)); paste0(formatC(coefs$b[i],format="f",digits=3),significance_stars(coefs$p[i]))}
+  term_label <- function(to,term) {
+    i <- vapply(seq_along(to), function(j) match(TRUE, coefs$Outcome == to[j] & coefs$Term == term[j]), integer(1))
+    paste0(formatC(coefs$b[i],format="f",digits=3),significance_stars(coefs$p[i]))
+  }
   structure(list(engine="path",spec=s,n=n,omitted=p$omitted,tables=tables,moderation=moderation,notes=unique(notes),
     edge_labels=stats::setNames(term_label(e$to,e$from),paste(e$from,e$to,sep=">")),
     mod_labels=stats::setNames(term_label(e$to[e$mod],interaction_name(e$from[e$mod],s$w)),paste(e$from[e$mod],e$to[e$mod],sep=">")),

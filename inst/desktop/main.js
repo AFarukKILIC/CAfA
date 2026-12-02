@@ -1,6 +1,6 @@
 'use strict';
 const {app,BrowserWindow,Menu,shell,dialog}=require('electron');
-const {spawn}=require('node:child_process');
+const {spawn,spawnSync}=require('node:child_process');
 const fs=require('node:fs'),path=require('node:path'),net=require('node:net'),http=require('node:http');
 let window,worker,origin,closing=false;
 const argument=name=>process.argv.find(a=>a.startsWith(`--${name}=`))?.slice(name.length+3);
@@ -11,7 +11,7 @@ const rscript=bundled?path.join(process.resourcesPath,'runtime','R','bin','x64',
 app.setName('CAfA');
 app.setAppUserModelId('edu.trakya.cafa');
 function log(message){const folder=path.join(app.getPath('userData'),'logs');fs.mkdirSync(folder,{recursive:true});fs.appendFileSync(path.join(folder,'startup.log'),`${new Date().toISOString()} ${message}\n`);}
-function external(url){try{const p=new URL(url);if(p.protocol==='https:'&&['lavaan.ugent.be','www.lavaan.ugent.be','www.researchgate.net','researchgate.net'].includes(p.hostname))shell.openExternal(url);else if(p.protocol==='mailto:'&&['afarukkilic@trakya.edu.tr','abdullahfarukkilic@gmail.com'].includes(p.pathname))shell.openExternal(url);}catch{}}
+function external(url){try{const p=new URL(url);if(p.protocol==='https:'&&['lavaan.ugent.be','www.lavaan.ugent.be','www.researchgate.net','researchgate.net'].includes(p.hostname))shell.openExternal(url);else if(p.protocol==='mailto:'&&['afarukkilic@trakya.edu.tr','abdullahfarukkilic@gmail.com','alperenyandi@gmail.com'].includes(p.pathname))shell.openExternal(url);}catch{}}
 function port(){return new Promise((resolve,reject)=>{const s=net.createServer();s.once('error',reject);s.listen(0,'127.0.0.1',()=>{const n=s.address().port;s.close(e=>e?reject(e):resolve(n));});});}
 function ready(url){const deadline=Date.now()+180000;return new Promise((resolve,reject)=>{function poll(){
   if(closing)return reject(new Error('Application closed.'));
@@ -51,4 +51,14 @@ async function start(){
   await ready(`${origin}/`);if(!closing)await window.loadURL(`${origin}/`);
 }
 if(!app.requestSingleInstanceLock())app.quit();else{app.on('second-instance',()=>{if(window){if(window.isMinimized())window.restore();window.focus();}});app.whenReady().then(start).catch(error=>{log(error.stack);dialog.showErrorBox('CAfA',error.message);app.quit();});}
-app.on('before-quit',()=>{closing=true;if(worker)worker.kill();});app.on('window-all-closed',()=>app.quit());
+app.on('before-quit',()=>{
+  closing=true;
+  if(!worker?.pid||worker.exitCode!==null||worker.signalCode!==null)return;
+  if(process.platform==='win32'){
+    const taskkill=path.join(process.env.SystemRoot||'C:\\Windows','System32','taskkill.exe');
+    const killed=spawnSync(taskkill,['/PID',String(worker.pid),'/T','/F'],{windowsHide:true,stdio:'ignore',timeout:5000});
+    if(killed.status===0)return;
+  }
+  worker.kill();
+});
+app.on('window-all-closed',()=>app.quit());

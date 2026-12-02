@@ -16,14 +16,15 @@ class Element {
   createSVGPoint(){return {x:0,y:0,matrixTransform(){return {x:this.x,y:this.y};}};}
   setPointerCapture(){}
 }
-const ids = ['model-svg','graph-content','variable-palette','model-editor','editor-message','role-modal','role-modal-var','variable-search','selection-label','editor-remove','editor-undo','editor-empty','editor-count','editor-clear','editor-save','editor-svg'];
+const ids = ['model-svg','graph-content','variable-palette','model-editor','editor-message','role-modal','role-modal-var','variable-search','selection-label','editor-remove','editor-undo','editor-empty','editor-count','editor-clear','editor-save','editor-svg','run'];
 const elements = Object.fromEntries(ids.map(id=>[id,new Element()]));
 const tools = ['move','path','moderation','covariance','delete'].map(tool=>Object.assign(new Element('button'),{dataset:{tool}}));
 const roles = ['X','M','Y','W','C'].map(role=>Object.assign(new Element('button'),{dataset:{role}}));
-const handlers = {};let last;
-const shiny = {setInputValue(name,value){if(name==='graph_state')last=JSON.parse(value);},addCustomMessageHandler(name,handler){handlers[name]=handler;}};
+const handlers = {};let last, sends=0;
+const shiny = {setInputValue(name,value){if(name==='graph_state'){last=JSON.parse(value);sends++;}},addCustomMessageHandler(name,handler){handlers[name]=handler;}};
 let init;
 const document = {
+  body:new Element(),
   getElementById:id=>elements[id],createElementNS:(_,tag)=>new Element(tag),createElement:tag=>new Element(tag),
   querySelectorAll:q=>q==='[data-tool]'?tools:q==='#role-modal .role-pick'?roles:[],
   addEventListener:(event,handler)=>{if(event==='DOMContentLoaded')init=handler;}
@@ -36,6 +37,7 @@ handlers['cafa-graph']({graph:{version:1,nodes:[
   {id:'n2',variable:'M',role:'M',px:450,py:220},
   {id:'n3',variable:'Y',role:'Y',px:780,py:310}],
   edges:[{from:'n1',to:'n3'},{from:'n1',to:'n2'},{from:'n2',to:'n3'}],moderations:[]}});
+assert.equal(sends,0,'Server graph updates must not echo a graph_state input');
 const click = {stopPropagation(){},preventDefault(){}};
 const findNode=id=>elements['graph-content'].children.find(e=>e.attrs['data-node-id']===id);
 const findEdge=label=>elements['graph-content'].children.flatMap(e=>e.children).find(e=>e.attrs['aria-label']===label);
@@ -73,4 +75,21 @@ findNode('n5').onkeydown({...click,key:'Enter'});
 assert.equal(last.covariances.length,1);
 tool('delete');findEdge('X ↔ Z').onclick(click);
 assert.equal(last.covariances.length,0);
+const graphWithMissingEdge=JSON.parse(JSON.stringify(last));
+graphWithMissingEdge.edges.unshift({from:'n1',to:'missing'});
+const sendsBeforeRestore=sends;
+handlers['cafa-graph']({graph:graphWithMissingEdge});
+assert.equal(sends,sendsBeforeRestore);
+tool('move');
+const before=findEdge('X → M').getAttribute('d');
+findNode('n1').onpointerdown({...click,clientX:180,clientY:330,button:0,pointerId:2});
+elements['model-svg'].onpointermove({clientX:230,clientY:340});
+assert.notEqual(findEdge('X → M').getAttribute('d'),before);
+elements['model-svg'].onpointerup();
+
+elements.run.textContent='Run analysis';
+handlers['cafa-analysis-busy']({busy:true});
+assert.match(elements.run.innerHTML,/Hesaplanıyor/);
+handlers['cafa-analysis-busy']({busy:false});
+assert.equal(elements.run.textContent,'Analizi çalıştır','Idle label must remain translatable after a language change');
 console.log('PASS role assignment, paths, moderation, covariance, drag, delete, undo and clear');

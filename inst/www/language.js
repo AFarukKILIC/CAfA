@@ -72,7 +72,7 @@
       b.onclick = () => choose(b.dataset.chooseLanguage || b.dataset.pageLanguage);
     });
     try {
-      const response = await fetch('cafa-assets/translations.json?v=0.6');
+      const response = await fetch('cafa-assets/translations.json?v=0.6-fixes');
       if (!response.ok) throw new Error('Could not load translations');
       dictionary = await response.json(); ready = true;
       document.querySelectorAll('[data-choose-language]').forEach(b => b.disabled = false);
